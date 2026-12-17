@@ -49,13 +49,44 @@ public class UploadController {
 
     @PostConstruct
     void initStorage() {
-        if (StringUtils.hasText(cloudinaryUrl)) {
-            cloudinary = new Cloudinary(cloudinaryUrl.trim());
-            cloudinary.config.secure = true;
+        cloudinary = createCloudinary(cloudinaryUrl);
+        if (cloudinary != null) {
             log.info("Lưu file tải lên bằng Cloudinary (cloud: {})", cloudinary.config.cloudName);
         } else {
-            log.info("Chưa có CLOUDINARY_URL, lưu file tải lên vào {}", uploadDir);
+            log.info("Lưu file tải lên vào ổ đĩa: {}", uploadDir);
         }
+    }
+
+    /**
+     * Đọc CLOUDINARY_URL. Sai định dạng thì ghi log rồi trả null (lưu ổ đĩa) thay vì làm web dừng hẳn.
+     * Không bao giờ in giá trị ra log vì trong đó có API secret.
+     */
+    static Cloudinary createCloudinary(String url) {
+        if (!StringUtils.hasText(url)) return null;
+        String value = url.trim();
+        String problem = null;
+        if (!value.startsWith("cloudinary://")) {
+            problem = "phải bắt đầu bằng cloudinary://";
+        } else if (value.contains("<") || value.contains(">") || value.chars().anyMatch(Character::isWhitespace)) {
+            problem = "còn dấu < > hoặc dấu cách (đang dán dòng mẫu?)";
+        } else if (!value.matches("cloudinary://[^:@/]+:[^:@/]+@[^:@/]+")) {
+            problem = "phải có dạng cloudinary://API_KEY:API_SECRET@CLOUD_NAME";
+        }
+        if (problem == null) {
+            try {
+                Cloudinary c = new Cloudinary(value);
+                c.config.secure = true;
+                if (StringUtils.hasText(c.config.cloudName) && StringUtils.hasText(c.config.apiKey)
+                        && StringUtils.hasText(c.config.apiSecret)) {
+                    return c;
+                }
+                problem = "thiếu cloud name, API key hoặc API secret";
+            } catch (RuntimeException e) {
+                problem = "không đọc được (" + e.getClass().getSimpleName() + ")";
+            }
+        }
+        log.error("CLOUDINARY_URL sai: {}. Tạm lưu file tải lên vào ổ đĩa, ảnh sẽ mất khi web khởi động lại.", problem);
+        return null;
     }
 
     // Chỉ nhận đuôi ảnh/video an toàn. Không nhận .svg/.html vì trình duyệt có thể chạy mã trong đó.

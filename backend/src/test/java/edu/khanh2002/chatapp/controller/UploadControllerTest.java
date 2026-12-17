@@ -102,6 +102,31 @@ class UploadControllerTest {
     }
 
     @Test
+    void khoaCloudinaryDung_TaoDuoc() {
+        Cloudinary c = UploadController.createCloudinary(" cloudinary://123456:abc-DEF_9@democloud ");
+        assertNotNull(c);
+        assertEquals("democloud", c.config.cloudName);
+        assertTrue(c.config.secure);
+    }
+
+    @Test
+    void khoaCloudinarySai_KhongLamDungWebMaQuayVeODia() {
+        String[] sai = {
+                "cloudinary://<your_api_key>:<your_api_secret>@democloud",      // dán dòng mẫu
+                "cloudinary://123456:<API Secret của sếp abc>@democloud",       // còn chữ mẫu, có dấu cách
+                "CLOUDINARY_URL=cloudinary://123456:abc@democloud",              // dán cả tên biến
+                "cloudinary://123456:abc",                                        // thiếu cloud name
+                "cloudinary://123456@democloud",                                  // thiếu secret
+                "https://res.cloudinary.com/democloud",                           // nhầm link
+        };
+        for (String s : sai) {
+            assertNull(UploadController.createCloudinary(s), s);
+        }
+        assertNull(UploadController.createCloudinary(""));
+        assertNull(UploadController.createCloudinary(null));
+    }
+
+    @Test
     void cloudinaryLoi_Tra500KhongLoChiTiet() throws Exception {
         Uploader uploader = mock(Uploader.class);
         when(uploader.upload(any(File.class), any(Map.class))).thenThrow(new java.io.IOException("Invalid api_key abc"));
