@@ -1,6 +1,11 @@
 package edu.khanh2002.chatapp.controller;
 
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -28,8 +33,30 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UploadController {
 
+    private static final Logger log = LoggerFactory.getLogger(UploadController.class);
+
     @Value("${file.upload-dir:./uploads}")
     private String uploadDir;
+
+    @Value("${cloudinary.url:}")
+    private String cloudinaryUrl;
+
+    @Value("${cloudinary.folder:owlpost}")
+    private String cloudinaryFolder;
+
+    /** null = chưa cấu hình Cloudinary, lưu file vào ổ đĩa như cũ. */
+    private Cloudinary cloudinary;
+
+    @PostConstruct
+    void initStorage() {
+        if (StringUtils.hasText(cloudinaryUrl)) {
+            cloudinary = new Cloudinary(cloudinaryUrl.trim());
+            cloudinary.config.secure = true;
+            log.info("Lưu file tải lên bằng Cloudinary (cloud: {})", cloudinary.config.cloudName);
+        } else {
+            log.info("Chưa có CLOUDINARY_URL, lưu file tải lên vào {}", uploadDir);
+        }
+    }
 
     // Chỉ nhận đuôi ảnh/video an toàn. Không nhận .svg/.html vì trình duyệt có thể chạy mã trong đó.
     // Loại file trả về lấy từ danh sách này, không tin Content-Type do client khai.
@@ -92,9 +119,6 @@ public class UploadController {
                 return ResponseEntity.badRequest().body(Map.of("error", "File quá lớn (tối đa 50MB)"));
             }
 
-            Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-            Files.createDirectories(uploadPath);
-
             String originalFilename = StringUtils.cleanPath(
                     file.getOriginalFilename() == null ? "" : file.getOriginalFilename());
             String extension = extensionOf(originalFilename);
@@ -104,15 +128,15 @@ public class UploadController {
             if (!matchesMagicBytes(file, extension)) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Nội dung file không khớp định dạng ảnh/video"));
             }
-            String storedFilename = UUID.randomUUID() + extension;
-            Path targetPath = uploadPath.resolve(storedFilename);
-
-            Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
-
-            String fileUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
-                    .path("/api/upload/files/")
-                    .path(storedFilename)
-                    .toUriString();
+            boolean isVideo = ALLOWED_TYPES.get(extension).startsWith("video/");
+            // Gói miễn phí của Cloudinary chỉ nhận ảnh tối đa 10MB
+            if (cloudinary != null && !isVideo && file.getSize() > 10L * 1024 * 1024) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Ảnh quá lớn (tối đa 10MB)"));
+            }
+            String storedName = UUID.randomUUID().toString();
+            String fileUrl = cloudinary != null
+                    ? uploadToCloudinary(file, storedName, isVideo)
+                    : saveToDisk(file, storedName + extension);
 
             Map<String, Object> response = new HashMap<>();
             response.put("url", fileUrl);
@@ -123,8 +147,39 @@ public class UploadController {
             return ResponseEntity.ok(response);
 
         } catch (IOException e) {
-            e.printStackTrace();
-            return ResponseEntity.internalServerError().body(Map.of("error", "Lỗi lưu file: " + e.getMessage()));
+            log.error("Lỗi lưu file tải lên", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Lỗi lưu file, thử lại sau"));
+        }
+    }
+
+    /** Lưu vào thư mục trên máy, trả về link /api/upload/files/... (dùng khi chạy local, không có Cloudinary). */
+    private String saveToDisk(MultipartFile file, String storedFilename) throws IOException {
+        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+        Files.createDirectories(uploadPath);
+        try (var in = file.getInputStream()) {
+            Files.copy(in, uploadPath.resolve(storedFilename), StandardCopyOption.REPLACE_EXISTING);
+        }
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/upload/files/")
+                .path(storedFilename)
+                .toUriString();
+    }
+
+    /** Gửi file lên Cloudinary (file đã qua kiểm tra đuôi + byte đầu ở trên), trả về link https của Cloudinary. */
+    private String uploadToCloudinary(MultipartFile file, String publicId, boolean isVideo) throws IOException {
+        Path tmp = Files.createTempFile("owlpost-", ".upload");
+        try {
+            file.transferTo(tmp);
+            Map<?, ?> result = cloudinary.uploader().upload(tmp.toFile(), ObjectUtils.asMap(
+                    "resource_type", isVideo ? "video" : "image",
+                    "folder", cloudinaryFolder,
+                    "public_id", publicId,
+                    "overwrite", false));
+            Object url = result.get("secure_url");
+            if (url == null) throw new IOException("Cloudinary không trả về secure_url");
+            return url.toString();
+        } finally {
+            Files.deleteIfExists(tmp);
         }
     }
 

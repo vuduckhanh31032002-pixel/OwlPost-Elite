@@ -34,6 +34,10 @@ services:
         fromDatabase:
           name: owlpost-db
           property: password
+      # Ổ đĩa của Render bị xoá mỗi lần web khởi động lại, nên ảnh/video lưu lên Cloudinary.
+      # Giá trị dạng cloudinary://API_KEY:API_SECRET@CLOUD_NAME, tự dán trong Render (không để trong git).
+      - key: CLOUDINARY_URL
+        sync: false
 
 databases:
   - name: owlpost-db

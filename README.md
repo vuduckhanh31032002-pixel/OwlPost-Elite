@@ -150,7 +150,9 @@ docker run -p 8081:8081 -e JWT_SECRET=<chuỗi ngẫu nhiên ≥ 32 ký tự> \
 2. **New → Blueprint** → chọn repo này → **Apply**. Render tự tạo database, tự sinh `JWT_SECRET` và build.
 3. Thêm địa chỉ web Render (ví dụ `https://owlpost-elite.onrender.com`) vào **Authorized JavaScript origins** của OAuth client trên Google Cloud Console để đăng nhập Google chạy được.
 
-Giới hạn bản miễn phí: web ngủ sau 15 phút không có người dùng (lần mở đầu chờ khoảng 1 phút); database miễn phí có hạn dùng; ảnh/video tải lên lưu trên ổ đĩa tạm của container nên **mất khi web khởi động lại hoặc deploy lại**.
+Giới hạn bản miễn phí: web ngủ sau 15 phút không có người dùng (lần mở đầu chờ khoảng 1 phút); database miễn phí có hạn dùng.
+
+**Lưu ảnh/video bằng Cloudinary:** ổ đĩa của container trên Render bị xoá mỗi lần web khởi động lại, nên khi có biến môi trường `CLOUDINARY_URL` (dạng `cloudinary://API_KEY:API_SECRET@CLOUD_NAME`, lấy ở Cloudinary Console → API Keys) backend sẽ gửi file lên Cloudinary và lưu link https vào tin nhắn. Trên Render: vào service `owlpost-elite` → Environment → thêm `CLOUDINARY_URL` → Save, rebuild and deploy. Không có biến này thì file vẫn lưu vào `backend/uploads` như khi chạy local. Gói miễn phí của Cloudinary nhận ảnh tối đa 10MB, video tối đa 100MB (app giới hạn 50MB).
 
 ---
 
