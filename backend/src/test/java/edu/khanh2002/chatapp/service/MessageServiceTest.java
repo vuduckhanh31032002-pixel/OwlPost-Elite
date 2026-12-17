@@ -4,6 +4,8 @@ import edu.khanh2002.chatapp.dto.MessageResponse;
 import edu.khanh2002.chatapp.entity.ChatRoom;
 import edu.khanh2002.chatapp.entity.Message;
 import edu.khanh2002.chatapp.entity.RoomMember;
+import edu.khanh2002.chatapp.entity.RoomMemberId;
+import org.springframework.security.access.AccessDeniedException;
 import edu.khanh2002.chatapp.entity.User;
 import edu.khanh2002.chatapp.repository.BlockedUserRepository;
 import edu.khanh2002.chatapp.repository.ChatRoomRepository;
@@ -56,6 +58,7 @@ class MessageServiceTest {
 
         when(chatRoomRepository.findById(1L)).thenReturn(Optional.of(room));
         when(userRepository.findById(2L)).thenReturn(Optional.of(sender));
+        when(roomMemberRepository.findById(new RoomMemberId(1L, 2L))).thenReturn(Optional.of(RoomMember.builder().id(new RoomMemberId(1L, 2L)).room(room).deleted(false).build()));
         when(roomMemberRepository.findByIdRoomId(1L)).thenReturn(List.of());
         when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> {
             Message m = invocation.getArgument(0);
@@ -155,9 +158,57 @@ class MessageServiceTest {
 
         when(chatRoomRepository.findById(1L)).thenReturn(Optional.of(room));
         when(userRepository.findById(2L)).thenReturn(Optional.of(sender));
+        when(roomMemberRepository.findById(new RoomMemberId(1L, 2L))).thenReturn(Optional.of(RoomMember.builder().id(new RoomMemberId(1L, 2L)).room(room).deleted(false).build()));
         when(roomMemberRepository.findByIdRoomId(1L)).thenReturn(List.of(member));
         when(blockedUserRepository.existsByBlockerIdAndBlockedId(2L, 3L)).thenReturn(true);
 
         assertThrows(RuntimeException.class, () -> messageService.sendMessage(1L, 2L, "test", null));
+    }
+
+    @Test
+    void sendMessage_ShouldDenyWhenSenderNotMember() {
+        ChatRoom room = ChatRoom.builder().id(1L).build();
+        User stranger = User.builder().id(5L).fullName("Stranger").build();
+
+        when(chatRoomRepository.findById(1L)).thenReturn(Optional.of(room));
+        when(userRepository.findById(5L)).thenReturn(Optional.of(stranger));
+        when(roomMemberRepository.findById(new RoomMemberId(1L, 5L))).thenReturn(Optional.empty());
+
+        assertThrows(AccessDeniedException.class, () -> messageService.sendMessage(1L, 5L, "hi", null));
+        verify(messageRepository, never()).save(any());
+    }
+
+    @Test
+    void getMessagesForUser_ShouldDenyWhenNotMember() {
+        when(roomMemberRepository.findById(new RoomMemberId(1L, 5L))).thenReturn(Optional.empty());
+
+        assertThrows(AccessDeniedException.class, () -> messageService.getMessagesForUser(1L, 5L, 50, null));
+        verify(messageRepository, never()).findRecentByRoomId(any(), any(), any());
+    }
+
+    @Test
+    void getMessagesForUser_ShouldDenyHiddenGroupRoom() {
+        when(roomMemberRepository.findById(new RoomMemberId(1L, 2L))).thenReturn(Optional.of(RoomMember.builder().id(new RoomMemberId(1L, 2L)).room(ChatRoom.builder().id(1L).isPrivate(false).build()).deleted(true).build()));
+
+        assertThrows(AccessDeniedException.class, () -> messageService.getMessagesForUser(1L, 2L, 50, null));
+    }
+
+    @Test
+    void sendMessage_ShouldRejectJavascriptUrl() {
+        ChatRoom room = ChatRoom.builder().id(1L).build();
+        when(chatRoomRepository.findById(1L)).thenReturn(Optional.of(room));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(User.builder().id(2L).fullName("A").build()));
+        when(roomMemberRepository.findById(new RoomMemberId(1L, 2L))).thenReturn(Optional.of(RoomMember.builder().id(new RoomMemberId(1L, 2L)).room(room).deleted(false).build()));
+
+        assertThrows(IllegalArgumentException.class, () -> messageService.sendMessage(1L, 2L, "x", "javascript:alert(1)"));
+        verify(messageRepository, never()).save(any());
+    }
+
+    @Test
+    void getMessagesForUser_ShouldReturnWhenMember() {
+        when(roomMemberRepository.findById(new RoomMemberId(1L, 2L))).thenReturn(Optional.of(RoomMember.builder().id(new RoomMemberId(1L, 2L)).room(ChatRoom.builder().id(1L).isPrivate(false).build()).deleted(false).build()));
+        when(messageRepository.findRecentByRoomId(eq(1L), isNull(), any(Pageable.class))).thenReturn(List.of());
+
+        assertEquals(0, messageService.getMessagesForUser(1L, 2L, 50, null).size());
     }
 }

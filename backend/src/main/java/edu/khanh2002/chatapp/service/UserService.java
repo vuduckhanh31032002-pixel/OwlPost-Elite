@@ -90,11 +90,16 @@ public class UserService {
             throw new RuntimeException("Cannot get email from Google token");
         }
 
-        if (googleClientId != null && !googleClientId.isBlank()) {
-            Object aud = body.get("aud");
-            if (aud == null || !googleClientId.equals(aud.toString())) {
-                throw new RuntimeException("Google token audience mismatch");
-            }
+        // Luôn kiểm tra token được cấp cho đúng app này; thiếu cấu hình thì từ chối (không cho qua)
+        if (googleClientId == null || googleClientId.isBlank()) {
+            throw new IllegalStateException("Chưa cấu hình GOOGLE_CLIENT_ID");
+        }
+        Object aud = body.get("aud");
+        if (aud == null || !googleClientId.equals(aud.toString())) {
+            throw new RuntimeException("Google token audience mismatch");
+        }
+        if (!"true".equalsIgnoreCase(String.valueOf(body.get("email_verified")))) {
+            throw new RuntimeException("Google email is not verified (invalid)");
         }
 
         String email = body.get("email").toString();

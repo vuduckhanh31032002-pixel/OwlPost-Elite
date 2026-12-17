@@ -66,6 +66,6 @@ public class MessageController {
             @RequestParam(defaultValue = "50") Integer size,
             @RequestParam(required = false) Long lastId
     ) {
-        return messageService.getMessages(roomId, size, lastId);
+        return messageService.getMessagesForUser(roomId, AuthUtil.getCurrentUserId(), size, lastId);
     }
 }

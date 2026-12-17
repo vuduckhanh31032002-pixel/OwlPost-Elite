@@ -81,7 +81,7 @@ public class FriendService {
 
         Long receiverId = request.getReceiver().getId();
         if (!receiverId.equals(currentUserId)) {
-            throw new RuntimeException("Not authorized to accept this request");
+            throw new org.springframework.security.access.AccessDeniedException("Not authorized to accept this request");
         }
 
         Long senderId = request.getSender().getId();
@@ -149,7 +149,7 @@ public class FriendService {
 
         Long receiverId = request.getReceiver().getId();
         if (!receiverId.equals(currentUserId)) {
-            throw new RuntimeException("Not authorized to reject this request");
+            throw new org.springframework.security.access.AccessDeniedException("Not authorized to reject this request");
         }
 
         Long senderId = request.getSender().getId();

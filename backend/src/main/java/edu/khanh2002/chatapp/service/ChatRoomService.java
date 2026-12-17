@@ -29,7 +29,7 @@ public class ChatRoomService {
 
     private void verifyRoomMember(Long roomId, Long userId) {
         if (!roomMemberRepository.existsById(new RoomMemberId(roomId, userId))) {
-            throw new RuntimeException("User not a member of this room");
+            throw new org.springframework.security.access.AccessDeniedException("User not a member of this room");
         }
     }
 
@@ -311,7 +311,7 @@ public class ChatRoomService {
 
         Long currentUserId = AuthUtil.getCurrentUserId();
         if (!invite.getReceiver().getId().equals(currentUserId)) {
-            throw new RuntimeException("Not authorized to accept this invite");
+            throw new org.springframework.security.access.AccessDeniedException("Not authorized to accept this invite");
         }
 
         if (!invite.getStatus().equals("PENDING")) {
@@ -339,7 +339,7 @@ public class ChatRoomService {
 
         Long currentUserId = AuthUtil.getCurrentUserId();
         if (!invite.getReceiver().getId().equals(currentUserId)) {
-            throw new RuntimeException("Not authorized to reject this invite");
+            throw new org.springframework.security.access.AccessDeniedException("Not authorized to reject this invite");
         }
 
         if (!invite.getStatus().equals("PENDING")) {

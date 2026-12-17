@@ -35,11 +35,27 @@ public class UserSocket {
             return;
         }
 
+        // Token phải thuộc đúng người dùng trong URL, không thì nghe lén được thông báo của người khác
+        Long tokenUserId;
+        try {
+            tokenUserId = jwtUtil.getUserId(token);
+        } catch (Exception e) {
+            tokenUserId = null;
+        }
+        if (userId == null || !userId.equals(tokenUserId)) {
+            try {
+                session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, "Forbidden"));
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+
         userSessions.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).add(session);
     }
 
     @OnClose
     public void onClose(Session session, @PathParam("userId") Long userId) {
+        if (userId == null) return;
         userSessions.getOrDefault(userId, Set.of()).remove(session);
     }
 

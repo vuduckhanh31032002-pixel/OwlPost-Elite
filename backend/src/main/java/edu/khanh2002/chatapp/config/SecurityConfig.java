@@ -36,8 +36,9 @@ public class SecurityConfig {
                                 "/api/users/register",
                                 "/api/users/login",
                                 "/api/users/google-login",
-                                "/api/users/search",
-                                "/api/upload/**",
+                                // Chỉ cho xem file đã tải (thẻ <img>/<video> không gửi được JWT).
+                                // Tải file lên và tìm người dùng bắt buộc đăng nhập.
+                                "/api/upload/files/**",
                                 "/ws/**",
                                 "/error"
                         ).permitAll()

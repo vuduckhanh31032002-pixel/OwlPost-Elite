@@ -5,6 +5,7 @@ import edu.khanh2002.chatapp.entity.BlockedUser;
 import edu.khanh2002.chatapp.entity.ChatRoom;
 import edu.khanh2002.chatapp.entity.Message;
 import edu.khanh2002.chatapp.entity.RoomMember;
+import edu.khanh2002.chatapp.entity.RoomMemberId;
 import edu.khanh2002.chatapp.entity.User;
 import edu.khanh2002.chatapp.repository.BlockedUserRepository;
 import edu.khanh2002.chatapp.repository.ChatRoomRepository;
@@ -12,6 +13,7 @@ import edu.khanh2002.chatapp.repository.MessageRepository;
 import edu.khanh2002.chatapp.repository.RoomMemberRepository;
 import edu.khanh2002.chatapp.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -42,6 +44,10 @@ public class MessageService {
         User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new RuntimeException("Sender not found"));
 
+        // Người gửi phải là thành viên phòng (kể cả đã ẩn phòng, để luồng khôi phục/gộp phòng vẫn chạy)
+        requireMember(roomId, senderId);
+        requireSafeMediaUrl(imageUrl);
+
         // Check block relationships
         List<RoomMember> members = roomMemberRepository.findByIdRoomId(roomId);
         for (RoomMember member : members) {
@@ -64,6 +70,37 @@ public class MessageService {
 
         Message saved = messageRepository.save(message);
         return toResponse(saved);
+    }
+
+    /** Lấy tin nhắn có kiểm tra quyền: chỉ thành viên phòng mới đọc được. */
+    public List<MessageResponse> getMessagesForUser(Long roomId, Long userId, int size, Long lastId) {
+        requireMember(roomId, userId);
+        return getMessages(roomId, size, lastId);
+    }
+
+    /**
+     * Phải là thành viên phòng. Người đã ẩn (xóa mềm) phòng chỉ còn quyền với phòng riêng 1-1,
+     * vì frontend vẫn đọc/gửi qua phòng riêng đã ẩn khi gộp hai phòng giữa cùng hai người.
+     */
+    private void requireMember(Long roomId, Long userId) {
+        RoomMember member = roomMemberRepository.findById(new RoomMemberId(roomId, userId))
+                .orElseThrow(() -> new AccessDeniedException("Bạn không phải thành viên của phòng chat này"));
+        boolean isPrivate = member.getRoom() != null && Boolean.TRUE.equals(member.getRoom().getIsPrivate());
+        if (Boolean.TRUE.equals(member.isDeleted()) && !isPrivate) {
+            throw new AccessDeniedException("Bạn đã rời hoặc ẩn phòng chat này");
+        }
+    }
+
+    /** Chỉ nhận link ảnh/video an toàn; chặn javascript:, data:text/html... để tránh chèn mã độc. */
+    private static void requireSafeMediaUrl(String url) {
+        if (url == null || url.isBlank()) return;
+        String u = url.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean ok = u.startsWith("https://") || u.startsWith("http://")
+                || u.startsWith("/api/upload/files/")
+                || u.startsWith("data:image/") || u.startsWith("data:video/");
+        if (!ok || u.startsWith("data:image/svg")) {
+            throw new IllegalArgumentException("Đường dẫn ảnh/video không hợp lệ");
+        }
     }
 
     public List<MessageResponse> getMessages(Long roomId) {
