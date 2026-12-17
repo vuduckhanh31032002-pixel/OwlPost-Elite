@@ -1,0 +1,43 @@
+# Render Blueprint: Render đọc file này để tự tạo web + database.
+# Cách dùng: Render Dashboard -> New -> Blueprint -> chọn repo này -> Apply.
+services:
+  - type: web
+    name: owlpost-elite
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      # Tạo extension unaccent (tìm kiếm không dấu) bằng schema.sql lúc khởi động
+      - key: SPRING_SQL_INIT_MODE
+        value: always
+      - key: DB_HOST
+        fromDatabase:
+          name: owlpost-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: owlpost-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: owlpost-db
+          property: database
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase:
+          name: owlpost-db
+          property: user
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase:
+          name: owlpost-db
+          property: password
+
+databases:
+  - name: owlpost-db
+    plan: free
+    region: singapore
+    databaseName: chatapp
+    user: owlpost

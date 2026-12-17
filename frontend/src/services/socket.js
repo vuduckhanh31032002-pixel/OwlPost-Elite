@@ -6,7 +6,7 @@ let socketReconnectTimeout = null;
 let socketIntentionalClose = false;
 
 const BACKEND_ORIGIN =
-  import.meta.env.VITE_BACKEND_ORIGIN || "http://localhost:8081";
+  import.meta.env.VITE_BACKEND_ORIGIN || window.location.origin;
 
 const getToken = () => localStorage.getItem("token");
 

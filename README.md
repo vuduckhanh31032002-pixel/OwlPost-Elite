@@ -133,6 +133,27 @@ mvn test
 
 ---
 
+## 🐳 Chạy bằng Docker và deploy lên Render
+
+`Dockerfile` ở gốc project build frontend, nhét vào backend và tạo **một image duy nhất**: trang web, API và WebSocket chạy chung một địa chỉ.
+
+```bash
+docker build -t owlpost-elite .
+docker run -p 8081:8081 -e JWT_SECRET=<chuỗi ngẫu nhiên ≥ 32 ký tự> \
+  -e DB_HOST=host.docker.internal -e SPRING_DATASOURCE_PASSWORD=<mật khẩu PostgreSQL> \
+  -e SPRING_SQL_INIT_MODE=always owlpost-elite
+```
+
+**Deploy lên Render** (miễn phí): `render.yaml` khai báo sẵn web service (Docker) và database PostgreSQL.
+
+1. Đăng nhập https://render.com bằng GitHub.
+2. **New → Blueprint** → chọn repo này → **Apply**. Render tự tạo database, tự sinh `JWT_SECRET` và build.
+3. Thêm địa chỉ web Render (ví dụ `https://owlpost-elite.onrender.com`) vào **Authorized JavaScript origins** của OAuth client trên Google Cloud Console để đăng nhập Google chạy được.
+
+Giới hạn bản miễn phí: web ngủ sau 15 phút không có người dùng (lần mở đầu chờ khoảng 1 phút); database miễn phí có hạn dùng; ảnh/video tải lên lưu trên ổ đĩa tạm của container nên **mất khi web khởi động lại hoặc deploy lại**.
+
+---
+
 ## 📁 Cấu trúc project
 
 ```text

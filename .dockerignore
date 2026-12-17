@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/dist
+**/target
+**/.idea
+backend/uploads
+frontend/.env
+frontend/.env.local
+*.docx
+*.sql
+sơ đồ hệ thống chat web
