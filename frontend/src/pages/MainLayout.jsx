@@ -170,10 +170,20 @@ function MainLayout({ user, onLogout, onUserUpdate, theme, onToggleTheme }) {
 
           console.log("[NEW_MSG]", { incomingRoomId, currentRoomId, currentRoomIsPrivate: currentRoom?.isPrivate, senderId: message.sender?.id, userId: user.id });
 
-          if (currentRoomId != null && String(currentRoomId) === String(incomingRoomId)) {
+          const isSameRoom = currentRoomId != null && String(currentRoomId) === String(incomingRoomId);
+          // Tin ở phòng khác (kể cả phòng riêng mới vừa được mở cho mình): tải lại danh sách chat
+          // để phòng mới hiện ra và dòng tin mới nhất được cập nhật.
+          if (!isSameRoom) {
+            setReloadRooms((prev) => !prev);
+            loadRooms();
+          }
+          // Server báo privateRoom=false nghĩa là tin của nhóm: không bao giờ ghép vào khung chat riêng.
+          const fromGroup = event.privateRoom === false;
+
+          if (isSameRoom) {
             console.log("[SAME ROOM]");
             window.dispatchEvent(new CustomEvent("newMessage", { detail: event }));
-          } else if (currentRoom?.isPrivate) {
+          } else if (currentRoom?.isPrivate && !fromGroup) {
             const otherPeerId = getOtherPeerId(currentRoom);
             const senderId = message.sender?.id;
 
@@ -238,7 +248,7 @@ function MainLayout({ user, onLogout, onUserUpdate, theme, onToggleTheme }) {
       window.removeEventListener("openRoom", handleOpenRoom);
       window.removeEventListener("roomRestored", handleRoomRestored);
     };
-  }, [user.id, notifyFriendChange, notifyGroupInviteChange, getOtherPeerId]);
+  }, [user.id, notifyFriendChange, notifyGroupInviteChange, getOtherPeerId, loadRooms]);
 
   return (
     <>

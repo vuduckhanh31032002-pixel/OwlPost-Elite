@@ -90,7 +90,7 @@ class UserServiceTest {
     void login_ShouldThrowWhenUserNotFound() {
         when(userRepository.findByEmail("unknown@example.com")).thenReturn(Optional.empty());
 
-        assertThrows(RuntimeException.class, () -> userService.login("unknown@example.com", "pass"));
+        assertThrows(IllegalArgumentException.class, () -> userService.login("unknown@example.com", "pass"));
     }
 
     @Test
@@ -104,6 +104,7 @@ class UserServiceTest {
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "$2a$encoded")).thenReturn(false);
 
-        assertThrows(RuntimeException.class, () -> userService.login("test@example.com", "wrong"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> userService.login("test@example.com", "wrong"));
+        assertEquals("Sai email hoặc mật khẩu", ex.getMessage());
     }
 }

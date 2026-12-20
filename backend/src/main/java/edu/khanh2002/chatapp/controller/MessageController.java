@@ -48,6 +48,10 @@ public class MessageController {
             userEvent.put("message", response);
 
             List<RoomMember> members = roomMemberRepository.findByIdRoomId(request.getRoomId());
+            // Cho frontend biết tin thuộc phòng riêng hay nhóm, để không ghép tin nhóm vào khung chat riêng
+            boolean privateRoom = !members.isEmpty() && members.get(0).getRoom() != null
+                    && Boolean.TRUE.equals(members.get(0).getRoom().getIsPrivate());
+            userEvent.put("privateRoom", privateRoom);
             for (RoomMember member : members) {
                 Long memberId = member.getId().getUserId();
                 if (memberId.equals(authenticatedUserId)) continue;

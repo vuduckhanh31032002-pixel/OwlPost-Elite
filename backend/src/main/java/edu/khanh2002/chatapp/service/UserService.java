@@ -59,11 +59,12 @@ public class UserService {
     }
 
     public AuthResponse login(String email, String password) {
+        // Cùng một thông báo cho sai email và sai mật khẩu, trả 400 thay vì 500
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new IllegalArgumentException("Sai email hoặc mật khẩu"));
 
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new RuntimeException("Wrong password");
+            throw new IllegalArgumentException("Sai email hoặc mật khẩu");
         }
 
         String token = jwtUtil.generateToken(user.getId(), user.getEmail());

@@ -211,4 +211,43 @@ class MessageServiceTest {
 
         assertEquals(0, messageService.getMessagesForUser(1L, 2L, 50, null).size());
     }
+
+    @Test
+    void sendMessage_PhongRieng_HienLaiPhongChoNguoiNhan() {
+        ChatRoom room = ChatRoom.builder().id(5L).isPrivate(true).build();
+        User sender = User.builder().id(2L).fullName("A").build();
+        RoomMember senderMember = RoomMember.builder().id(new RoomMemberId(5L, 2L)).room(room).deleted(false).build();
+        RoomMember receiver = RoomMember.builder().id(new RoomMemberId(5L, 3L)).room(room).deleted(true).build();
+
+        when(chatRoomRepository.findById(5L)).thenReturn(Optional.of(room));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(sender));
+        when(roomMemberRepository.findById(new RoomMemberId(5L, 2L))).thenReturn(Optional.of(senderMember));
+        when(roomMemberRepository.findByIdRoomId(5L)).thenReturn(List.of(senderMember, receiver));
+        when(messageRepository.save(any(Message.class))).thenAnswer(inv -> { Message x = inv.getArgument(0); x.setId(1L); return x; });
+
+        messageService.sendMessage(5L, 2L, "Chao", null);
+
+        assertFalse(receiver.isDeleted(), "người nhận phải thấy lại phòng riêng");
+        verify(roomMemberRepository).save(receiver);
+        verify(roomMemberRepository, never()).save(senderMember);
+    }
+
+    @Test
+    void sendMessage_Nhom_KhongDungVaoThanhVienDaRoi() {
+        ChatRoom room = ChatRoom.builder().id(6L).isPrivate(false).build();
+        User sender = User.builder().id(2L).fullName("A").build();
+        RoomMember senderMember = RoomMember.builder().id(new RoomMemberId(6L, 2L)).room(room).deleted(false).build();
+        RoomMember left = RoomMember.builder().id(new RoomMemberId(6L, 3L)).room(room).deleted(true).build();
+
+        when(chatRoomRepository.findById(6L)).thenReturn(Optional.of(room));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(sender));
+        when(roomMemberRepository.findById(new RoomMemberId(6L, 2L))).thenReturn(Optional.of(senderMember));
+        when(roomMemberRepository.findByIdRoomId(6L)).thenReturn(List.of(senderMember, left));
+        when(messageRepository.save(any(Message.class))).thenAnswer(inv -> { Message x = inv.getArgument(0); x.setId(2L); return x; });
+
+        messageService.sendMessage(6L, 2L, "Chao nhom", null);
+
+        assertTrue(left.isDeleted(), "nhóm: người đã ẩn/rời không bị kéo lại");
+        verify(roomMemberRepository, never()).save(any(RoomMember.class));
+    }
 }

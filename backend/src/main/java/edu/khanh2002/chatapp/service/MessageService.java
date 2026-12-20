@@ -69,6 +69,17 @@ public class MessageService {
                 .build();
 
         Message saved = messageRepository.save(message);
+
+        // Phòng riêng 1-1: phòng mới tạo bị ẩn với người nhận (deleted=true) cho tới khi có tin.
+        // Có tin mới thì hiện lại phòng cho người nhận, giống Messenger, để họ thấy cuộc trò chuyện.
+        if (Boolean.TRUE.equals(room.getIsPrivate())) {
+            for (RoomMember member : members) {
+                if (!member.getId().getUserId().equals(senderId) && member.isDeleted()) {
+                    member.setDeleted(false);
+                    roomMemberRepository.save(member);
+                }
+            }
+        }
         return toResponse(saved);
     }
 
